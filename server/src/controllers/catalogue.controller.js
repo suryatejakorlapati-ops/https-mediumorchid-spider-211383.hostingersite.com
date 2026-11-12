@@ -9,10 +9,17 @@ const integer = (value, fallback, max = 100) => {
 exports.list = async (req, res) => {
   const page = integer(req.query.page, 1, 100000), limit = integer(req.query.limit, 20), offset = (page - 1) * limit;
   const where = ["p.status='active'", "COALESCE(ss.show_products,TRUE)=TRUE"], params = [];
+  const searchText = typeof req.query.search === "string" ? req.query.search.trim().slice(0, 120) : "";
+  const searchTerms = [...new Set(searchText.toLocaleLowerCase().match(/[\p{L}\p{N}-]+/gu) || [])].slice(0, 8);
+  const escapeLike = value => value.replace(/[!%_]/g, character => `!${character}`);
   if (req.query.categoryId) { const values=String(req.query.categoryId).split(",").map(value=>integer(value,0,Number.MAX_SAFE_INTEGER)).filter(Boolean); if(values.length){where.push(`p.category_id IN (${values.map(()=>"?").join(",")})`);params.push(...values);} }
   const requestedBrand=req.query.brand||req.query.company;
   if (requestedBrand) { const values=String(requestedBrand).split(",").map(v=>v.trim()).filter(Boolean); if(values.length){where.push(`p.brand IN (${values.map(()=>"?").join(",")})`);params.push(...values);} }
-  if (req.query.search?.trim()) { const value=`%${req.query.search.trim()}%`; where.push("(p.product_name LIKE ? OR p.brand LIKE ? OR p.product_code LIKE ? OR c.name LIKE ? OR sp.company_name LIKE ?)"); params.push(value,value,value,value,value); }
+  if (searchTerms.length) {
+    const termConditions = searchTerms.map(() => `(p.product_name LIKE ? ESCAPE '!' OR p.brand LIKE ? ESCAPE '!' OR p.product_code LIKE ? ESCAPE '!' OR p.description LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!' OR sp.company_name LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM product_attributes pa WHERE pa.product_id=p.id AND (pa.field_label LIKE ? ESCAPE '!' OR pa.field_value LIKE ? ESCAPE '!')))`);
+    where.push(`(${termConditions.join(" AND ")})`);
+    for (const term of searchTerms) { const value = `%${escapeLike(term)}%`; params.push(value,value,value,value,value,value,value,value); }
+  }
   const reserved=new Set(["page","limit","categoryId","brand","company","search","sort"]);
   for(const [key, raw] of Object.entries(req.query)) if(!reserved.has(key) && /^[a-zA-Z0-9_]{1,80}$/.test(key)) {
     const values=String(raw).split(",").map(v=>v.trim()).filter(Boolean); if(!values.length)continue;
@@ -21,12 +28,17 @@ exports.list = async (req, res) => {
   const clause=where.join(" AND "), orders={newest:"p.created_at DESC",oldest:"p.created_at ASC",az:"p.product_name ASC",za:"p.product_name DESC"}, order=orders[req.query.sort]||orders.newest;
   const from="FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN seller_profiles sp ON sp.user_id=p.seller_id LEFT JOIN seller_settings ss ON ss.seller_id=p.seller_id LEFT JOIN companies co ON co.id=p.company_id";
   const [[count]]=await pool.execute(`SELECT COUNT(*) total ${from} WHERE ${clause}`,params);
-  const [rows]=await pool.execute(`SELECT p.id,p.product_code AS productCode,p.product_name AS productName,p.brand,p.description,CASE WHEN COALESCE(ss.show_availability,TRUE) THEN p.availability ELSE NULL END AS availability,c.id AS categoryId,c.name AS categoryName,COALESCE(sp.company_name,'Seller') AS sellerCompany,CASE WHEN co.id IS NULL THEN NULL ELSE CONCAT('/companies/',co.id,'/logo') END AS companyLogoUrl,(SELECT image_url FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,sort_order LIMIT 1) AS imageUrl ${from} WHERE ${clause} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`,params);
-  const ids=rows.map(row=>row.id); let attributes=[];
+  const rank = searchTerms.length ? "CASE WHEN LOWER(p.product_name)=LOWER(?) THEN 0 WHEN LOWER(p.product_code)=LOWER(?) THEN 1 WHEN LOWER(p.brand)=LOWER(?) THEN 2 WHEN p.product_name LIKE ? ESCAPE '!' THEN 3 WHEN p.brand LIKE ? ESCAPE '!' THEN 4 ELSE 5 END, " : "";
+  const rankParams = searchTerms.length ? [searchText,searchText,searchText,`${escapeLike(searchText)}%`,`${escapeLike(searchText)}%`] : [];
+  const [rows]=await pool.execute(`SELECT p.id,p.product_code AS productCode,p.product_name AS productName,p.brand,p.description,CASE WHEN COALESCE(ss.show_availability,TRUE) THEN p.availability ELSE NULL END AS availability,c.id AS categoryId,c.name AS categoryName,COALESCE(sp.company_name,'Seller') AS sellerCompany,CASE WHEN co.id IS NULL THEN NULL ELSE CONCAT('/companies/',co.id,'/logo') END AS companyLogoUrl,(SELECT image_url FROM product_images WHERE product_id=p.id ORDER BY is_primary DESC,sort_order LIMIT 1) AS imageUrl ${from} WHERE ${clause} ORDER BY ${rank}${order} LIMIT ${limit} OFFSET ${offset}`,[...params,...rankParams]);
+  const ids=rows.map(row=>row.id); let imageRows=[];
+  if(ids.length)[imageRows]=await pool.execute(`SELECT product_id productId,image_url imageUrl FROM product_images WHERE product_id IN (${ids.map(()=>"?").join(",")}) ORDER BY product_id,is_primary DESC,sort_order,id`,ids);
+  const imagesByProduct=new Map(); for(const item of imageRows){if(!imagesByProduct.has(item.productId))imagesByProduct.set(item.productId,[]);imagesByProduct.get(item.productId).push(item.imageUrl);}
+  let attributes=[];
   if(ids.length)[attributes]=await pool.execute(`SELECT product_id AS productId,field_key AS fieldKey,field_label AS fieldLabel,field_value AS fieldValue FROM product_attributes WHERE product_id IN (${ids.map(()=>"?").join(",")}) ORDER BY id`,ids);
   const byProduct=new Map(); for(const attribute of attributes){if(!byProduct.has(attribute.productId))byProduct.set(attribute.productId,[]);byProduct.get(attribute.productId).push(attribute);}
   const total=Number(count.total);
-  res.json({products:rows.map(row=>({...row,attributes:byProduct.get(row.id)||[]})),pagination:{currentPage:page,totalPages:Math.max(1,Math.ceil(total/limit)),totalProducts:total,limit}});
+  res.json({products:rows.map(row=>({...row,images:imagesByProduct.get(row.id)||[],attributes:byProduct.get(row.id)||[]})),pagination:{currentPage:page,totalPages:Math.max(1,Math.ceil(total/limit)),totalProducts:total,limit}});
 };
 
 exports.filters = async (req,res) => {

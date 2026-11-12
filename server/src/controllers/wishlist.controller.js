@@ -35,7 +35,7 @@ exports.list = async (req, res) => {
   `, [req.user.id]);
 
   const ids = rows.map((row) => row.id);
-  let attributes = [];
+  let attributes = [], imageRows = [];
   if (ids.length) {
     const placeholders = ids.map(() => "?").join(",");
     [attributes] = await pool.execute(`
@@ -45,6 +45,7 @@ exports.list = async (req, res) => {
       WHERE product_id IN (${placeholders})
       ORDER BY id
     `, ids);
+    [imageRows] = await pool.execute(`SELECT product_id AS productId,image_url AS imageUrl FROM product_images WHERE product_id IN (${placeholders}) ORDER BY product_id,is_primary DESC,sort_order,id`, ids);
   }
 
   const attributesByProduct = new Map();
@@ -52,12 +53,17 @@ exports.list = async (req, res) => {
     if (!attributesByProduct.has(attribute.productId)) attributesByProduct.set(attribute.productId, []);
     attributesByProduct.get(attribute.productId).push(attribute);
   }
+  const imagesByProduct = new Map();
+  for (const image of imageRows) {
+    if (!imagesByProduct.has(image.productId)) imagesByProduct.set(image.productId, []);
+    imagesByProduct.get(image.productId).push(image.imageUrl);
+  }
 
   res.json({
     items: rows.map((row) => ({
       wishlistId: row.wishlistId,
       createdAt: row.createdAt,
-      product: { ...row, attributes: attributesByProduct.get(row.id) || [] },
+      product: { ...row, images: imagesByProduct.get(row.id) || [], attributes: attributesByProduct.get(row.id) || [] },
     })),
   });
 };

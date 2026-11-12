@@ -1,573 +1,147 @@
-Project Vision
+# MB Store — Current Application Flow
+
+## 1. Product Overview
 
-MB Store will be a multi-company B2B marketplace for industrial, electrical, solar, automation, or any other products.
+MB Store is a business-to-business marketplace for solar, electrical, industrial, and related products. Customers browse products and request quotations. Sellers respond to quotation requests and conduct the sale outside an online checkout flow.
 
-Instead of:
+The application supports five account roles:
 
-Customer → Add to Cart → Checkout
+- **Customer** — discovers products, requests and manages quotations, saves products, and contacts support.
+- **Seller** — manages products, responds to quotations, requests manufacturer brand authorization, and works with assigned leads.
+- **Manufacturer** — manages a manufacturer profile, seller authorization requests, distributed leads, notifications, and support tickets.
+- **Support** — manages customer and seller support tickets, follow-ups, and support notifications.
+- **Admin** — manages users, manufacturers, companies, products, categories, banners, support, authorizations, and analytics.
+
+## 2. Main Customer Journey
 
-It becomes:
-
-Customer → Browse Products → Contact Seller → Negotiate → Order Offline
-
-This makes the platform much simpler while still very useful.
-
-Suggested Tech Stack
-Frontend
-React 19
-React Router
-Tailwind CSS
-Axios
-React Hook Form
-TanStack Query (optional)
-React Hot Toast
-Framer Motion
-Chart.js or Recharts
-React Icons
-Backend
-Node.js
-Express.js
-MySQL
-JWT Authentication
-bcrypt
-Multer (image uploads)
-Nodemailer
-Socket.io (optional for live chat)
-Storage
-Local uploads initially
-Later:
-Cloudinary
-AWS S3
-Four Roles
-MB STORE
-
-├── Admin
-├── Seller
-├── Customer
-└── Support
-1. Admin Dashboard
-
-The administrator controls everything.
-
-Modules:
-
-Dashboard
-
-Total Companies
-Total Sellers
-Total Customers
-Products
-Active Leads
-Pending Approvals
-
-Company Management
-
-Add Company
-Edit Company
-Activate
-Deactivate
-
-Seller Management
-
-Approve Seller
-Reject Seller
-Assign Company
-
-Customer Management
-
-Product Management
-
-Categories
-
-Brands
-
-Reports
-
-Website CMS
-
-Banner Management
-
-Notifications
-
-Support Tickets
-
-Analytics
-
-2. Seller Dashboard
-
-Each seller belongs to one company.
-
-Example
-
-ABB
-
-Seller 1
-Seller 2
-Seller 3
-
-
-Seller Features
-
-Dashboard
-
-My Products
-
-Add Product
-
-Edit Product
-
-Delete Product
-
-Stock Status
-
-Leads
-
-Customer Enquiries
-
-Chat
-
-Company Profile
-
-Orders (optional)
-
-Notifications
-
-3. Customer Dashboard
-
-Dashboard
-
-Browse Products
-
-Favorite Products ❤️
-
-Compare Products
-
-My Enquiries
-
-Chat with Sellers
-
-Download Datasheets
-
-Request Quotations
-
-Notifications
-
-Profile
-
-No Cart
-
-No Checkout
-
-4. Support Dashboard
-
-Support team can
-
-View Tickets
-
-Assign Tickets
-
-Reply Customers
-
-Reply Sellers
-
-Manage FAQ
-
-Manage Contact Requests
-
-Close Tickets
-
-Website Pages
-
-Home
-
-About
-
-Products
-
-Companies
-
-Categories
-
-Brands
-
-Contact
-
-Support
-
-Login
-
-Register
-
-Forgot Password
-
-Product Flow
-Customer
-
-↓
-
-Search Product
-
-↓
-
-View Details
-
-↓
-
-Contact Seller
-
-↓
-
-Send Requirement
-
-↓
-
-Seller Receives Lead
-
-↓
-
-Seller Replies
-
-↓
-
-Deal Done Offline
-Product Detail Page
-
-Instead of
-
-Add to Cart
-
-
-Use
-
-Request Quote
-
-Call Seller
-
-WhatsApp Seller
-
-Email Seller
-
-Live Chat
-
-Download Catalogue
-
-This feels much more B2B.
-
-Companies
-
-Example
-
-ABB
-
-Siemens
-
-Schneider
-
-Havells
-
-L&T
-
-Delta
-
-Growatt
-
-SMA
-
-Tata
-
-Adani
-
-Each company owns products.
-
-Product Structure
-Category
-
-↓
-
-Subcategory
-
-↓
-
-Brand
-
-↓
-
-Company
-
-↓
-
-Product
-
-Example
-
-Electrical
-
-↓
-
-MCB
-
-↓
-
-ABB
-
-↓
-
-ABB India
-
-↓
-
-ABB MCB 63A
-Customer Enquiry
-
-Instead of cart
-
-Customer clicks
-
-Request Quote
-
-↓
-
-Enter
-
-Name
-
-Phone
-
-Email
-
-Requirement
-
-Quantity
-
-Location
-
-↓
-
-Seller gets notification
-
-↓
-
-Seller contacts customer
-Extra Features (Recommended)
-Product Comparison
-
-Compare 4 products side by side.
-
-Favorite Products
-
-Wishlist without purchasing.
-
-Recently Viewed
-
-Track viewed products.
-
-Download Catalog
-
-Allow PDF downloads.
-
-Product Documents
-
-Datasheet
-
-Brochure
-
-Manual
-
-Certificates
-
-Multi Images
-
-Gallery
-
-360°
-
-Video
-
-Product Filters
-
-Company
-
-Brand
-
-Voltage
-
-Capacity
-
-Power
-
-Warranty
-
-Country
-
-Price (optional)
-
-SEO
-
-SEO URL
-
-/products/solar-panel-540w
-Search
-
-Autocomplete
-
-Category search
-
-Brand search
-
-Company search
-
-Reviews
-
-Instead of star ratings
-
-Allow
-
-Verified Buyer Review
-
-QR Code
-
-Each product gets a QR Code.
-
-Share
-
-WhatsApp
-
-LinkedIn
-
-Email
-
-Notifications
-
-Email
-
-Dashboard
-
-Browser
-
-Database Tables
-users
-
-roles
-
-companies
-
-sellers
-
-customers
-
-products
-
-categories
-
-subcategories
-
-brands
-
-product_images
-
-product_documents
-
-enquiries
-
-notifications
-
-support_tickets
-
-messages
-
-favorites
-
-recent_views
-
-banners
-
-settings
-
-activity_logs
-Folder Structure
-mb-store/
-
-│
-├── client/
-│
-│   ├── public/
-│   ├── src/
-│   │
-│   ├── assets/
-│   ├── components/
-│   ├── layouts/
-│   ├── pages/
-│   │
-│   ├── Home/
-│   ├── Products/
-│   ├── Company/
-│   ├── Admin/
-│   ├── Seller/
-│   ├── Customer/
-│   ├── Support/
-│   │
-│   ├── hooks/
-│   ├── context/
-│   ├── services/
-│   ├── utils/
-│   └── routes/
-│
-└── server/
-    ├── config/
-    ├── controllers/
-    ├── middleware/
-    ├── models/
-    ├── routes/
-    ├── services/
-    ├── uploads/
-    ├── utils/
-    └── app.js
-Features that will make MB Store stand out
-
-Rather than cloning SunStore exactly, I'd add a few differentiators:
-
-Multi-company catalogs: One platform where many companies manage their own product catalogs under separate seller accounts.
-Lead management: Every inquiry becomes a lead that sellers can track through stages like New → Contacted → Quoted → Won/Lost.
-Role-based dashboards: Each role sees only what's relevant to them, with tailored analytics.
-Advanced product information: Rich specifications, downloadable datasheets, certifications, videos, and comparison tools.
-Company storefronts: Each company gets its own public profile with products, contact details, and branding.
-Inquiry-first workflow: Replace the cart with a streamlined "Request Quote" flow that can include quantity, project details, location, and attachments.
-Scalable permissions: Keep the architecture flexible so future roles (such as regional managers or company admins) can be added without major changes.
-Development roadmap
-
-I recommend building this in phases:
-
-Phase 1: Project setup, authentication, role-based access, MySQL schema.
-Phase 2: Admin dashboard, company management, categories, brands.
-Phase 3: Seller dashboard and product management.
-Phase 4: Customer-facing website with search, filters, product pages, and inquiry flow.
-Phase 5: Support dashboard, notifications, reporting, polishing, and deployment.
-
-
-                    MB STORE
-                       │
-             ┌─────────┴─────────┐
-             │                   │
-          BRANDS             CATEGORIES
-             │                   │
-       Waaree              Solar Panels
-       Tata                 Inverters
-       Adani                Batteries
-       Pyari                Structures
-             │                   │
-             └─────────┬─────────┘
-                       │
-                    PRODUCTS
-                       │
-              Waaree 540W Panel
-              Tata 550W Panel
-              Pyari 1200W Panel
-                       │
-                       │
-                SELLER LISTINGS
-                       │
-          ┌────────────┼────────────┐
-          │            │            │
-       Seller A     Seller B     Seller C
-          │            │            │
-       Quote        Quote        Quote
+```text
+Home / Catalogue / Companies
+            ↓
+Search or filter products and companies
+            ↓
+Open a product and review its seller and details
+            ↓
+Sign in or create a customer account
+            ↓
+Request a quotation
+            ↓
+Seller reviews the request and responds or rejects it
+            ↓
+Customer reviews the response and makes a decision
+            ↓
+Customer and seller complete the transaction outside online checkout
+```
+
+There is no cart or online checkout flow in the current application routes. Product discovery is public; quotation actions require customer authentication.
+
+## 3. Role Workflows
+
+### Customer
+
+- Browse the home page, catalogue, and public company directory.
+- Search products and companies; use catalogue filters.
+- Request quotations for products and view quotation details.
+- Accept or decline a quotation response.
+- Maintain a wishlist, profile, settings, notifications, and support tickets.
+
+### Seller
+
+- Manage profile and product listings, including creating and editing products.
+- Review customer quotation requests and respond to or reject them.
+- Request manufacturer authorization for brands and view approved brands.
+- Manage notifications and contact support.
+- Work with manufacturer-distributed leads when assigned or eligible.
+
+### Manufacturer
+
+- Maintain company profile and receive notifications.
+- Review seller brand-authorization requests and decide them.
+- Create and manage manufacturer leads, select eligible sellers, and assign or reassign leads.
+- View lead event history and contact support.
+
+### Support
+
+- View the support dashboard and ticket queues.
+- Search and manage tickets, assign tickets to agents, reply, add internal notes, and forward tickets.
+- Resolve or close tickets and manage follow-ups.
+- View customer, seller, and quotation information needed to handle support cases.
+
+### Admin
+
+- Review dashboard analytics and operational counts.
+- Create and manage seller, customer, support, and manufacturer accounts.
+- Verify or deactivate sellers and manufacturers; review seller license and authorization requests.
+- Create and link company-directory entries to manufacturer accounts.
+- Manage products and product reports, categories and category images, banners, and support records.
+- Review support tickets and support analytics.
+
+## 4. Search and Company Visibility
+
+- **Product catalogue search** operates on products and their searchable fields; catalogue brand filters come from the available catalogue data.
+- **Global suggestions** can return products, categories, verified manufacturer profiles, and standalone company-directory records.
+- **Public Companies directory** combines company records with verified manufacturer profiles while avoiding duplicate directory entries for a linked manufacturer.
+- A manufacturer account must have the expected verified status to appear through manufacturer-profile search paths. A company can also appear as a standalone directory record.
+- A company-directory entry and a product brand are related but distinct data. Adding a company does not by itself create a product with that brand.
+
+## 5. Quotation and Manufacturer Lead Flows
+
+### Product quotation
+
+```text
+Customer → quotation request → seller quotation queue
+         → seller response or rejection → customer decision
+```
+
+### Manufacturer lead distribution
+
+```text
+Manufacturer creates lead → reviews eligible sellers
+                           → assigns or reassigns seller
+                           → seller updates assignment/status
+                           → both parties can review lead events
+```
+
+Manufacturer lead distribution is a separate workflow from customer product quotations.
+
+## 6. Application Structure and Technology
+
+- **Frontend:** React 19, Vite, React Router, Tailwind CSS, Axios, React Hook Form, Recharts, and React Icons.
+- **Backend:** Node.js, Express, and MySQL through `mysql2`.
+- **Authentication:** role-protected routes, hashed passwords, and cookie/session refresh handling.
+- **Email:** Nodemailer-based email service.
+- **Backend organization:** Express routes call controllers and services; schema setup and upgrade checks are in `server/src/config` and `server/database`.
+- **Frontend organization:** pages are grouped by public pages and role workspaces; API access is centralized in `client/vite-project/src/lib/api.js`.
+
+## 7. Main Code Locations
+
+```text
+client/vite-project/src/
+  pages/       Public pages and customer, seller, manufacturer, support, and admin workspaces
+  components/  Shared interface components
+  routes/      Role-aware application routes
+  services/    Frontend API service modules
+  context/     Authentication, toast, and wishlist state
+  lib/api.js   Shared Axios client and session refresh handling
+
+server/
+  src/routes/       API route definitions
+  src/controllers/  Request handling and response construction
+  src/services/     Shared business logic
+  src/config/       Database connection, startup migration, and admin bootstrap
+  database/         Base schema and SQL migrations
+```
+
+## 8. Local Development and Deployment
+
+- The frontend development server is started from `client/vite-project` with `npm run dev`.
+- The backend development server is started from `server` with `npm run dev`.
+- Vite proxies local `/api` requests to `http://localhost:5000`.
+- The frontend build is configured to write to `server/public`, where Express serves the built application.
+- Vercel configuration files are present for frontend deployment. The backend reads its database and service settings from environment variables; local `.env` values and hosted environment values refer to separate environments and databases.
+- The server runs schema and upgrade checks before accepting normal application traffic. A failed startup check leaves a diagnostic HTTP 503 listener and should be resolved against the database configured for that server environment.
+
+## 9. Implemented Features and Future Ideas
+
+The role workspaces, product catalogue, company directory, quotation requests, manufacturer authorizations and lead distribution, support tickets, notifications, and admin management screens are represented in the current routes and application code.
+
+Ideas from the original project notes that are not represented as complete current flows include online checkout, live chat, product comparison, recently viewed products, QR codes, verified-buyer reviews, and customer-facing WhatsApp or email contact actions. Treat these as future product ideas unless separately implemented.

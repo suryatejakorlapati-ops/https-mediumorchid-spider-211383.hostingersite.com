@@ -1,0 +1,1 @@
+import{n as e,t}from"./jsx-runtime-B1II8TUP.js";import{t as n}from"./NotificationManager-FnaDoCfS.js";import{t as r}from"./CustomerLayout-DNMnZ7Bk.js";var i=e(),a=t();function o(){let e=(0,i.c)(1),t;return e[0]===Symbol.for(`react.memo_cache_sentinel`)?(t=(0,a.jsx)(r,{title:`Notifications`,children:(0,a.jsx)(n,{role:`customer`})}),e[0]=t):t=e[0],t}export{o as default};

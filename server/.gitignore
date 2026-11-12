@@ -19,3 +19,21 @@ Thumbs.db
 
 # Optional
 coverage/
+
+# Local database dumps and backups
+*dump*.sql
+*dump*.sql.gz
+*dump*.sql.bz2
+*dump*.sql.xz
+*dump*.sql.zip
+*backup*.sql
+*.dump
+*.dump.gz
+
+# Private keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.cer

@@ -9,3 +9,8 @@ export const markCustomerNotificationRead=id=>api.patch(`/customer/notifications
 export const markAllCustomerNotificationsRead=()=>api.patch("/customer/notifications/read-all");
 export const deleteAllCustomerNotifications=()=>api.delete("/customer/notifications");
 export const deleteSelectedCustomerNotifications=ids=>api.delete("/customer/notifications/selected",{data:{ids}});
+export const getManufacturerNotifications=params=>api.get("/manufacturer/notifications",{params});
+export const markManufacturerNotificationRead=id=>api.patch(`/manufacturer/notifications/${id}/read`);
+export const markAllManufacturerNotificationsRead=()=>api.patch("/manufacturer/notifications/read-all");
+export const deleteAllManufacturerNotifications=()=>api.delete("/manufacturer/notifications");
+export const deleteSelectedManufacturerNotifications=ids=>api.delete("/manufacturer/notifications/selected",{data:{ids}});

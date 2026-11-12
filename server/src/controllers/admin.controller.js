@@ -133,6 +133,74 @@ function managementList(role) { return async (req, res) => {
 exports.sellers = managementList("Seller");
 exports.customers = managementList("Customer");
 
+exports.manufacturers = async (req, res) => {
+  const page=numberParam(req.query.page,1,100000),limit=numberParam(req.query.limit,20,100),offset=(page-1)*limit;
+  const search=String(req.query.search||"").trim();
+  const where=search?"WHERE (p.manufacturer_id LIKE ? OR p.company_name LIKE ? OR p.company_email LIKE ? OR p.contact_number LIKE ? OR p.manufacturer_category LIKE ?)":"";
+  const q=`%${search}%`,params=search?[q,q,q,q,q]:[];
+  const [[countRows],[rows]]=await Promise.all([
+    pool.execute(`SELECT COUNT(*) total FROM manufacturer_profiles p JOIN users u ON u.id=p.user_id ${where}`,params),
+    pool.execute(`SELECT u.id userId,u.status,u.login_allowed loginAllowed,u.created_at accountCreatedAt,p.manufacturer_id manufacturerId,p.company_name companyName,p.company_email companyEmail,p.contact_number contactNumber,p.website_url websiteUrl,p.establishment_year establishmentYear,p.manufacturer_category manufacturerCategory,p.product_categories productCategories,p.company_description companyDescription,p.address,p.state,p.district,p.pincode,p.profile_completion profileCompletion,p.created_at createdAt,c.company_id linkedCompanyId,c.company_name linkedCompanyName FROM manufacturer_profiles p JOIN users u ON u.id=p.user_id LEFT JOIN companies c ON c.manufacturer_user_id=u.id ${where} ORDER BY p.created_at DESC LIMIT ${limit} OFFSET ${offset}`,params),
+  ]);
+  res.json({data:rows.map(row=>({...row,loginAllowed:Boolean(row.loginAllowed),productCategories:Array.isArray(row.productCategories)?row.productCategories:JSON.parse(row.productCategories||"[]")})),currentPage:page,totalPages:Math.max(1,Math.ceil(Number(countRows[0].total)/limit)),totalRecords:Number(countRows[0].total),limit});
+};
+exports.createManufacturer = async (req, res) => {
+  const text = (value) => typeof value === "string" ? value.trim() : "";
+  const companyName = text(req.body.companyName);
+  const companyEmail = text(req.body.companyEmail).toLowerCase();
+  const password = typeof req.body.password === "string" ? req.body.password : "";
+  const contactNumber = text(req.body.contactNumber);
+  const manufacturerCategory = text(req.body.manufacturerCategory);
+  const productCategories = req.body.productCategories;
+  const websiteUrl = text(req.body.websiteUrl);
+  const establishmentYear = req.body.establishmentYear === "" || req.body.establishmentYear == null ? null : Number(req.body.establishmentYear);
+  const companyDescription = text(req.body.companyDescription);
+  const address = text(req.body.address);
+  const state = text(req.body.state);
+  const district = text(req.body.district);
+  const pincode = text(req.body.pincode);
+  const allowedCategories = ["Solar Panels", "Inverters", "Batteries", "Solar Mounting Structures", "Solar Cables", "Other Solar Equipment"];
+
+  if (companyName.length < 2 || companyName.length > 160) throw new ApiError(422, "Company name must be between 2 and 160 characters.", "INVALID_COMPANY_NAME");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(companyEmail) || companyEmail.length > 254) throw new ApiError(422, "Enter a valid company email address.", "INVALID_COMPANY_EMAIL");
+  if (password.length < 8 || password.length > 72) throw new ApiError(422, "Password must contain between 8 and 72 characters.", "INVALID_PASSWORD");
+  if (!/^[6-9]\d{9}$/.test(contactNumber)) throw new ApiError(422, "Enter a valid 10-digit Indian mobile number.", "INVALID_CONTACT_NUMBER");
+  if (!manufacturerCategory || manufacturerCategory.length > 120) throw new ApiError(422, "Manufacturer category is required and must be 120 characters or fewer.", "INVALID_MANUFACTURER_CATEGORY");
+  if (!Array.isArray(productCategories) || productCategories.length < 1 || productCategories.length > allowedCategories.length || productCategories.some((item) => !allowedCategories.includes(item)) || new Set(productCategories).size !== productCategories.length) throw new ApiError(422, "Choose one or more valid product categories.", "INVALID_PRODUCT_CATEGORIES");
+  if (websiteUrl) { try { const url = new URL(websiteUrl); if (!["http:", "https:"].includes(url.protocol)) throw new Error(); } catch { throw new ApiError(422, "Enter a valid website URL beginning with http:// or https://.", "INVALID_WEBSITE_URL"); } }
+  if (establishmentYear !== null && (!Number.isInteger(establishmentYear) || establishmentYear < 1800 || establishmentYear > new Date().getFullYear())) throw new ApiError(422, "Enter a valid establishment year.", "INVALID_ESTABLISHMENT_YEAR");
+  if (companyDescription.length > 5000 || address.length > 255 || state.length > 100 || district.length > 100 || (pincode && !/^\d{6}$/.test(pincode))) throw new ApiError(422, "Check the optional company details and PIN code.", "INVALID_COMPANY_DETAILS");
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const passwordHash = await bcrypt.hash(password, 12);
+    const [user] = await connection.execute("INSERT INTO users (name,email,password_hash,role,status,login_allowed,email_verified) VALUES (?,?,?,'Manufacturer','Verified',TRUE,TRUE)", [companyName, companyEmail, passwordHash]);
+    let manufacturerId;
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      manufacturerId = `MBS-${Math.floor(100000 + Math.random() * 900000)}`;
+      const [existing] = await connection.execute("SELECT 1 FROM manufacturer_profiles WHERE manufacturer_id=? LIMIT 1", [manufacturerId]);
+      if (!existing.length) break;
+      manufacturerId = null;
+    }
+    if (!manufacturerId) throw new ApiError(500, "Unable to generate a manufacturer account ID.", "MANUFACTURER_ID_GENERATION_FAILED");
+    await connection.execute("INSERT INTO manufacturer_profiles (user_id,manufacturer_id,company_name,company_email,contact_number,website_url,establishment_year,manufacturer_category,product_categories,company_description,address,state,district,pincode,profile_completion) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [user.insertId, manufacturerId, companyName, companyEmail, contactNumber, websiteUrl || null, establishmentYear, manufacturerCategory, JSON.stringify(productCategories), companyDescription || null, address || null, state || null, district || null, pincode || null, 50]);
+    await connection.commit();
+    res.status(201).json({ message: "Manufacturer created successfully.", manufacturer: { userId: user.insertId, manufacturerId, companyName, companyEmail, contactNumber, manufacturerCategory, productCategories, status: "Verified" } });
+  } catch (error) {
+    await connection.rollback();
+    if (error.code === "ER_DUP_ENTRY") throw new ApiError(409, "A user with this email already exists.", "DUPLICATE_MANUFACTURER_EMAIL");
+    throw error;
+  } finally { connection.release(); }
+};
+exports.manufacturerStatus = async (req,res) => {
+  const active=req.body.status==="Verified";
+  const [result]=await pool.execute("UPDATE users SET status=?,login_allowed=? WHERE id=? AND role='Manufacturer'",[active?"Verified":"Inactive",active,req.params.id]);
+  if(!result.affectedRows)throw new ApiError(404,"Manufacturer not found.","MANUFACTURER_NOT_FOUND");
+  if(!active)await pool.execute("DELETE FROM sessions WHERE user_id=?",[req.params.id]);
+  res.json({message:`Manufacturer ${active?"activated":"deactivated"} successfully.`});
+};
+
 exports.createCustomer = async (req, res) => {
   const data = validateProfile(req.body, "Customer", false);
   const password = String(req.body.password || "");

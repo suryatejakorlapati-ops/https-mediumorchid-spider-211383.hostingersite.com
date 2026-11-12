@@ -34,11 +34,14 @@ exports.get = async (req, res) => {
     ...views[0].map(item => ({...item,type:"view"})),
     ...quotations[0].map(item => ({...item,type:"quotation"}))
   ].sort((a,b) => new Date(b.occurredAt)-new Date(a.occurredAt));
+  const featuredProducts=featured[0],featuredIds=featuredProducts.map(product=>product.id);let featuredImages=[];
+  if(featuredIds.length)[featuredImages]=await pool.execute(`SELECT product_id productId,image_url imageUrl FROM product_images WHERE product_id IN (${featuredIds.map(()=>"?").join(",")}) ORDER BY product_id,is_primary DESC,sort_order,id`,featuredIds);
+  const imagesByProduct=new Map();for(const image of featuredImages){if(!imagesByProduct.has(image.productId))imagesByProduct.set(image.productId,[]);imagesByProduct.get(image.productId).push(image.imageUrl)}
   const counts=stats[0][0]||{};
   res.json({
     customer:profile[0][0]||null,
     stats:Object.fromEntries(Object.entries(counts).map(([key,value])=>[key,Number(value||0)])),
     activity,
-    featuredProducts:featured[0].map(item=>({...item,quotationCount:Number(item.quotationCount)}))
+    featuredProducts:featuredProducts.map(item=>({...item,quotationCount:Number(item.quotationCount),images:imagesByProduct.get(item.id)||[]}))
   });
 };

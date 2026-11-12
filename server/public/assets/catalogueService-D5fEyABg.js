@@ -1,0 +1,1 @@
+import{t as e}from"./api-CMFq3dP3.js";var t=t=>e.get(`/catalogue/products`,{params:t}),n=t=>e.get(`/catalogue/filters`,{params:t}),r=t=>e.post(`/catalogue/products/${t}/view`);export{t as n,r,n as t};

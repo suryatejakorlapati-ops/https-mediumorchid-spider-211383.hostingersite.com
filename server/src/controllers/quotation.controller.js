@@ -33,7 +33,9 @@ const detailSelect = `
   SELECT q.*, u.name AS customerName, p.category_id AS categoryId,
     c.name AS categoryName, r.price_per_unit AS pricePerUnit,
     r.total_price AS totalPrice, r.delivery_time AS deliveryTime,
-    r.message AS sellerMessage, cp.state AS customerState,
+    r.message AS sellerMessage, q.customer_state AS deliveryState,
+    q.customer_district AS deliveryDistrict, q.customer_pincode AS deliveryPincode,
+    cp.state AS customerState,
     cp.district AS customerDistrict, cp.area AS customerArea,
     cp.address AS customerAddress
   FROM quotation_requests q
@@ -48,12 +50,16 @@ exports.create = async (req, res) => {
   const productId = positiveInteger(req.body.productId, "Product");
   const quantity = positiveInteger(req.body.quantity, "Quantity");
   const message = optionalText(req.body.message, "Additional information");
+  const deliveryState = requiredText(req.body.customerState, "State", 100);
+  const deliveryDistrict = requiredText(req.body.customerDistrict, "District", 100);
+  const deliveryPincode = requiredText(req.body.customerPincode, "PIN code", 10);
+  if (!/^\d{6}$/.test(deliveryPincode)) throw new ApiError(400, "Enter a valid 6-digit PIN code.", "INVALID_DELIVERY_PINCODE");
   const connection = await pool.getConnection();
 
   try {
     await connection.beginTransaction();
     const [products] = await connection.execute(`
-      SELECT p.id,p.seller_id,p.product_name,p.brand,p.status,
+      SELECT p.id,p.seller_id,p.product_name,p.brand,p.status,p.manufacturer_authorization_id,
         COALESCE(sp.company_name,'Seller') AS seller_company
       FROM products p
       LEFT JOIN seller_profiles sp ON sp.user_id=p.seller_id
@@ -64,7 +70,7 @@ exports.create = async (req, res) => {
       throw new ApiError(404, "Product is not available for quotation.", "PRODUCT_NOT_FOUND");
     }
     const [profiles] = await connection.execute(
-      "SELECT phone_number FROM customer_profiles WHERE user_id=? LIMIT 1",
+      "SELECT phone_number,state,district,area FROM customer_profiles WHERE user_id=? LIMIT 1",
       [req.user.id]
     );
     const [pending] = await connection.execute(`
@@ -79,10 +85,12 @@ exports.create = async (req, res) => {
     const [result] = await connection.execute(`
       INSERT INTO quotation_requests
         (quotation_number,customer_id,seller_id,product_id,product_name_snapshot,
-         brand_snapshot,seller_company_snapshot,quantity,customer_message,customer_phone)
-      VALUES (?,?,?,?,?,?,?,?,?,?)
+         brand_snapshot,seller_company_snapshot,quantity,customer_message,customer_phone,
+         customer_state,customer_district,customer_pincode)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `, [temporaryNumber, req.user.id, product.seller_id, product.id, product.product_name,
-      product.brand, product.seller_company, quantity, message, profiles[0]?.phone_number || null]);
+      product.brand, product.seller_company, quantity, message, profiles[0]?.phone_number || null,
+      deliveryState, deliveryDistrict, deliveryPincode]);
     const quotationNumber = `MBQ-${String(result.insertId).padStart(6, "0")}`;
     await connection.execute(
       "UPDATE quotation_requests SET quotation_number=? WHERE id=?",
@@ -108,6 +116,35 @@ exports.create = async (req, res) => {
       result.insertId,
       product.seller_id,
     ]);
+
+    if (product.manufacturer_authorization_id) {
+      const [authorizations] = await connection.execute(`
+        SELECT a.id,a.manufacturer_user_id
+        FROM seller_manufacturer_authorizations a JOIN users m ON m.id=a.manufacturer_user_id
+        WHERE a.id=? AND a.seller_id=? AND a.request_type='Manufacturer' AND a.status='Approved'
+          AND m.role='Manufacturer' AND m.status='Verified' AND m.login_allowed=TRUE
+        LIMIT 1
+      `, [product.manufacturer_authorization_id, product.seller_id]);
+      const authorization = authorizations[0];
+      if (authorization) {
+        const profile = profiles[0] || {};
+        const [leadResult] = await connection.execute(`
+          INSERT INTO manufacturer_leads
+            (quotation_request_id,manufacturer_user_id,assigned_seller_id,assigned_authorization_id,
+             customer_name,customer_email,customer_phone,product_interest,district,state,customer_message,
+             status,assigned_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,'Assigned',NOW())
+        `, [result.insertId, authorization.manufacturer_user_id, product.seller_id,
+          authorization.id, req.user.name, req.user.email || null, profile.phone_number || null,
+          product.product_name, profile.district || profile.area || null, profile.state || null, message]);
+        await connection.execute("INSERT INTO manufacturer_lead_events (lead_id,actor_user_id,event_type,details) VALUES (?,?,'created','Customer requested a seller quotation')", [leadResult.insertId, req.user.id]);
+        await connection.execute("INSERT INTO manufacturer_lead_events (lead_id,actor_user_id,event_type,to_seller_id,details) VALUES (?,?,'assigned',?,'Quotation request routed to the selected authorized seller')", [leadResult.insertId, req.user.id, product.seller_id]);
+        await connection.execute(`
+          INSERT INTO notifications (user_id,type,title,message,entity_type,entity_id)
+          VALUES (?,'manufacturer_lead_received','New product enquiry',?,'manufacturer_lead',?)
+        `, [authorization.manufacturer_user_id, `${req.user.name} requested ${quantity} unit${quantity === 1 ? "" : "s"} of ${product.product_name}. The customer's enquiry was routed to an authorized seller.`, leadResult.insertId]);
+      }
+    }
 
     await connection.commit();
     res.status(201).json({

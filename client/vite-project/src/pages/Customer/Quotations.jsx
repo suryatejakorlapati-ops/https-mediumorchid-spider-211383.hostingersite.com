@@ -92,6 +92,7 @@ function QuotationDetails({ quotation, onClose, onDecision }) {
     ["Product", quotation.product_name_snapshot],
     ["Seller", quotation.seller_company_snapshot],
     ["Quantity", `${quotation.quantity} units`],
+    ["Delivery Location", [quotation.deliveryDistrict, quotation.deliveryState, quotation.deliveryPincode].filter(Boolean).join(", ") || "Not provided"],
     ["Status", quotation.status],
     ["Requested", new Date(quotation.created_at).toLocaleDateString()],
     ["Your Message", quotation.customer_message || "—"],

@@ -1,0 +1,1 @@
+import{t as e}from"./api-CMFq3dP3.js";var t=()=>e.get(`/brand-authorizations/seller/brands`),n=t=>e.get(`/seller/products`,{params:t}),r=t=>e.get(`/seller/products/${t}`),i=t=>e.post(`/seller/products`,t),a=(t,n)=>e.put(`/seller/products/${t}`,n),o=t=>e.delete(`/seller/products/${t}`);export{n as a,r as i,o as n,a as o,t as r,i as t};

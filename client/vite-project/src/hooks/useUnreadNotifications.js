@@ -2,11 +2,13 @@ import { useCallback, useEffect, useState } from "react";
 import {
   getCustomerNotifications,
   getSellerNotifications,
+  getManufacturerNotifications,
 } from "../services/notificationService";
 
 const loaders = {
   Customer: getCustomerNotifications,
   Seller: getSellerNotifications,
+  Manufacturer: getManufacturerNotifications,
 };
 
 export default function useUnreadNotifications(role) {

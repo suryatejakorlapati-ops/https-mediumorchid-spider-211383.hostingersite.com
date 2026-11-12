@@ -4,6 +4,7 @@ import { apiAsset } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
 import { recordCatalogueProductView } from "../services/catalogueService";
 import WishlistButton from "./WishlistButton";
+import ProductImageRotator from "./ProductImageRotator";
 
 const availabilityStyle={in_stock:["In Stock","bg-emerald-50 text-emerald-700"],low_stock:["Low Stock","bg-amber-50 text-amber-700"],out_of_stock:["Out of Stock","bg-red-50 text-red-700"]};
 
@@ -17,7 +18,7 @@ function ProductCard({ product, onDetails, onQuote, onReport }) {
       <WishlistButton productId={product.id} className="relative right-auto top-auto size-8 border border-slate-100 shadow-none"/>
     </div>
     <div className="relative mx-4 aspect-square overflow-hidden rounded-2xl bg-[#fafafa]">
-      {product.image?<img src={apiAsset(product.image)} alt={product.name} loading="lazy" decoding="async" className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"/>:<div className="grid h-full place-items-center text-slate-300"><div className="text-center"><FiPackage className="mx-auto text-4xl"/><span className="mt-2 block text-[11px] font-bold">Image unavailable</span></div></div>}
+      {product.images?.length||product.image?<ProductImageRotator images={product.images} image={product.image} alt={product.name} className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"/>:<div className="grid h-full place-items-center text-slate-300"><div className="text-center"><FiPackage className="mx-auto text-4xl"/><span className="mt-2 block text-[11px] font-bold">Image unavailable</span></div></div>}
       {availabilityLabel&&<span className={`absolute bottom-3 right-3 rounded-full px-2.5 py-1 text-[10px] font-black ${availabilityTone}`}>{availabilityLabel}</span>}
     </div>
     <div className="flex flex-1 flex-col px-4 pb-4 pt-3">

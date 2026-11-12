@@ -6,4 +6,4 @@ function optionalAuthMiddleware(req,res,next){if(!req.cookies.accessToken&&!req.
 const requireRole=role=>(req,_res,next)=>req.user?.role===role?next():next(new ApiError(403,"Forbidden.","FORBIDDEN"));
 const adminMiddleware=requireRole("Admin"),sellerMiddleware=requireRole("Seller"),customerMiddleware=requireRole("Customer"),supportMiddleware=requireRole("Support");
 const verifiedSellerMiddleware=(req,_res,next)=>req.user?.role==="Seller"&&req.user.status==="Verified"&&req.user.login_allowed?next():next(new ApiError(403,"Verified seller access required.","SELLER_NOT_VERIFIED"));
-module.exports={authMiddleware,optionalAuthMiddleware,adminMiddleware,sellerMiddleware,customerMiddleware,supportMiddleware,verifiedSellerMiddleware};
+module.exports={authMiddleware,optionalAuthMiddleware,requireRole,adminMiddleware,sellerMiddleware,customerMiddleware,supportMiddleware,verifiedSellerMiddleware};

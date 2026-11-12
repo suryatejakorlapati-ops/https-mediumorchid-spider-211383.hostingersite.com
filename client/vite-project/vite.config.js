@@ -8,6 +8,15 @@ export default defineConfig({
   // package.json and the private environment file live one directory above
   // Vite's application root.
   envDir: '..',
+  build: {
+    // Build before deployment so the Express package contains the SPA at server/public.
+    outDir: '../../server/public',
+    // Keep prior hashed chunks to support already-open browser tabs across deployments.
+    emptyOutDir: false,
+  },
+  server: {
+    proxy: { '/api': { target: 'http://localhost:5000', changeOrigin: true } },
+  },
   resolve: {
     // The package manifest lives in /client while Vite's source root is
     // /client/vite-project. Always bundle a single React runtime.

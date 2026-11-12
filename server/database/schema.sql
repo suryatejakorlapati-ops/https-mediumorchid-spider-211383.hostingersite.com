@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
   name VARCHAR(120) NOT NULL,
   email VARCHAR(254) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NULL,
-  role ENUM('Admin','Seller','Customer','Support') NOT NULL,
+  role ENUM('Admin','Seller','Customer','Support','Manufacturer') NOT NULL,
   gender ENUM('Male','Female','Other') NULL,
   status ENUM('Pending','Verified','Rejected','Inactive') NOT NULL DEFAULT 'Pending',
   login_allowed BOOLEAN NOT NULL DEFAULT FALSE,
@@ -107,6 +107,30 @@ CREATE TABLE IF NOT EXISTS seller_profiles (
   INDEX idx_seller_profile_phone (phone_number)
 );
 
+CREATE TABLE IF NOT EXISTS manufacturer_profiles (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id BIGINT UNSIGNED NOT NULL UNIQUE,
+  manufacturer_id VARCHAR(32) NOT NULL UNIQUE,
+  company_name VARCHAR(160) NOT NULL,
+  company_email VARCHAR(254) NOT NULL,
+  contact_number VARCHAR(16) NOT NULL,
+  website_url VARCHAR(500) NULL,
+  establishment_year SMALLINT UNSIGNED NULL,
+  manufacturer_category VARCHAR(120) NOT NULL,
+  product_categories JSON NOT NULL,
+  company_description TEXT NULL,
+  address VARCHAR(255) NULL,
+  state VARCHAR(100) NULL,
+  district VARCHAR(100) NULL,
+  pincode VARCHAR(10) NULL,
+  profile_completion TINYINT UNSIGNED NOT NULL DEFAULT 50,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_manufacturer_profile_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  INDEX idx_manufacturer_profile_company (company_name),
+  INDEX idx_manufacturer_profile_location (state, district)
+);
+
 CREATE TABLE IF NOT EXISTS companies (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   company_id VARCHAR(32) NOT NULL UNIQUE,
@@ -115,11 +139,39 @@ CREATE TABLE IF NOT EXISTS companies (
   logo_mime VARCHAR(50) NOT NULL,
   logo_data MEDIUMBLOB NOT NULL,
   created_by BIGINT UNSIGNED NOT NULL,
+  manufacturer_user_id BIGINT UNSIGNED NULL UNIQUE,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_company_admin FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_company_manufacturer FOREIGN KEY (manufacturer_user_id) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_company_name (company_name),
   INDEX idx_company_created (created_at)
+);
+
+CREATE TABLE IF NOT EXISTS seller_manufacturer_authorizations (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  seller_id BIGINT UNSIGNED NOT NULL,
+  authorization_key VARCHAR(180) NOT NULL,
+  request_type ENUM('Manufacturer','External') NOT NULL,
+  manufacturer_user_id BIGINT UNSIGNED NULL,
+  external_manufacturer_name VARCHAR(160) NULL,
+  license_number VARCHAR(120) NULL,
+  license_file_name VARCHAR(255) NULL,
+  license_file_mime VARCHAR(80) NULL,
+  license_file_data MEDIUMBLOB NULL,
+  status ENUM('Pending','Approved','Rejected') NOT NULL DEFAULT 'Pending',
+  decision_note VARCHAR(500) NULL,
+  decided_by BIGINT UNSIGNED NULL,
+  decided_at TIMESTAMP NULL,
+  approved_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_seller_authorization_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_seller_authorization_manufacturer FOREIGN KEY (manufacturer_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_seller_authorization_reviewer FOREIGN KEY (decided_by) REFERENCES users(id) ON DELETE SET NULL,
+  UNIQUE KEY uq_seller_authorization_brand (seller_id, authorization_key),
+  INDEX idx_manufacturer_authorization_queue (manufacturer_user_id, status, created_at),
+  INDEX idx_seller_authorization_status (seller_id, status, created_at)
 );
 
 CREATE TABLE IF NOT EXISTS categories (
@@ -175,8 +227,9 @@ CREATE TABLE IF NOT EXISTS products (
   seller_id BIGINT UNSIGNED NOT NULL,
   category_id BIGINT UNSIGNED NOT NULL,
   company_id BIGINT UNSIGNED NULL,
+  manufacturer_authorization_id BIGINT UNSIGNED NULL,
   product_name VARCHAR(180) NOT NULL,
-  brand VARCHAR(120) NOT NULL,
+  brand VARCHAR(160) NOT NULL,
   description TEXT NOT NULL,
   availability ENUM('in_stock','low_stock','out_of_stock') NOT NULL DEFAULT 'in_stock',
   status ENUM('draft','active','inactive','pending','suspended','deleted') NOT NULL DEFAULT 'active',
@@ -190,6 +243,7 @@ CREATE TABLE IF NOT EXISTS products (
   CONSTRAINT fk_product_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE RESTRICT,
   CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE RESTRICT,
   CONSTRAINT fk_product_company FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL,
+  CONSTRAINT fk_product_manufacturer_authorization FOREIGN KEY (manufacturer_authorization_id) REFERENCES seller_manufacturer_authorizations(id) ON DELETE SET NULL,
   CONSTRAINT fk_product_suspended_by FOREIGN KEY (suspended_by) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_products_seller (seller_id),
   INDEX idx_products_category (category_id),
@@ -277,11 +331,14 @@ CREATE TABLE IF NOT EXISTS quotation_requests (
   seller_id BIGINT UNSIGNED NOT NULL,
   product_id BIGINT UNSIGNED NOT NULL,
   product_name_snapshot VARCHAR(180) NOT NULL,
-  brand_snapshot VARCHAR(120) NOT NULL,
+  brand_snapshot VARCHAR(160) NOT NULL,
   seller_company_snapshot VARCHAR(160) NOT NULL,
   quantity INT UNSIGNED NOT NULL,
   customer_message VARCHAR(1000) NULL,
   customer_phone VARCHAR(16) NULL,
+  customer_state VARCHAR(100) NULL,
+  customer_district VARCHAR(100) NULL,
+  customer_pincode VARCHAR(10) NULL,
   status ENUM('pending','quoted','rejected','accepted','declined') NOT NULL DEFAULT 'pending',
   seller_rejection_reason VARCHAR(1000) NULL,
   responded_at TIMESTAMP NULL,
@@ -312,6 +369,49 @@ CREATE TABLE IF NOT EXISTS quotation_responses (
   CONSTRAINT fk_response_request FOREIGN KEY (quotation_request_id) REFERENCES quotation_requests(id) ON DELETE CASCADE,
   CONSTRAINT fk_response_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE RESTRICT,
   INDEX idx_response_seller (seller_id)
+);
+
+CREATE TABLE IF NOT EXISTS manufacturer_leads (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  quotation_request_id BIGINT UNSIGNED NULL UNIQUE,
+  manufacturer_user_id BIGINT UNSIGNED NOT NULL,
+  assigned_seller_id BIGINT UNSIGNED NULL,
+  assigned_authorization_id BIGINT UNSIGNED NULL,
+  customer_name VARCHAR(120) NOT NULL,
+  customer_email VARCHAR(254) NULL,
+  customer_phone VARCHAR(16) NULL,
+  product_interest VARCHAR(180) NOT NULL,
+  district VARCHAR(100) NULL,
+  state VARCHAR(100) NULL,
+  customer_message VARCHAR(2000) NULL,
+  status ENUM('Unassigned','Assigned','Contacted','Qualified','Won','Lost') NOT NULL DEFAULT 'Unassigned',
+  assigned_at TIMESTAMP NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT fk_manufacturer_lead_owner FOREIGN KEY (manufacturer_user_id) REFERENCES users(id) ON DELETE CASCADE,
+  CONSTRAINT fk_manufacturer_lead_quotation FOREIGN KEY (quotation_request_id) REFERENCES quotation_requests(id) ON DELETE SET NULL,
+  CONSTRAINT fk_manufacturer_lead_seller FOREIGN KEY (assigned_seller_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_manufacturer_lead_authorization FOREIGN KEY (assigned_authorization_id) REFERENCES seller_manufacturer_authorizations(id) ON DELETE SET NULL,
+  INDEX idx_manufacturer_lead_queue (manufacturer_user_id,status,created_at),
+  INDEX idx_manufacturer_lead_seller (assigned_seller_id,status,updated_at)
+);
+
+CREATE TABLE IF NOT EXISTS manufacturer_lead_events (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  lead_id BIGINT UNSIGNED NOT NULL,
+  actor_user_id BIGINT UNSIGNED NOT NULL,
+  event_type ENUM('created','assigned','reassigned','status_changed') NOT NULL,
+  from_seller_id BIGINT UNSIGNED NULL,
+  to_seller_id BIGINT UNSIGNED NULL,
+  from_status VARCHAR(24) NULL,
+  to_status VARCHAR(24) NULL,
+  details VARCHAR(500) NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_manufacturer_lead_event_lead FOREIGN KEY (lead_id) REFERENCES manufacturer_leads(id) ON DELETE CASCADE,
+  CONSTRAINT fk_manufacturer_lead_event_actor FOREIGN KEY (actor_user_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_manufacturer_lead_event_from_seller FOREIGN KEY (from_seller_id) REFERENCES users(id) ON DELETE SET NULL,
+  CONSTRAINT fk_manufacturer_lead_event_to_seller FOREIGN KEY (to_seller_id) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_manufacturer_lead_events (lead_id,created_at)
 );
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -373,9 +473,9 @@ CREATE TABLE IF NOT EXISTS support_profiles (
 CREATE TABLE IF NOT EXISTS support_tickets (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   ticket_number VARCHAR(32) NOT NULL UNIQUE,
-  created_by_type ENUM('Customer','Seller','Support','Admin') NOT NULL,
+  created_by_type ENUM('Customer','Seller','Manufacturer','Support','Admin') NOT NULL,
   created_by_id BIGINT UNSIGNED NOT NULL,
-  customer_id BIGINT UNSIGNED NULL, seller_id BIGINT UNSIGNED NULL, support_id BIGINT UNSIGNED NULL,
+  customer_id BIGINT UNSIGNED NULL, seller_id BIGINT UNSIGNED NULL, manufacturer_id BIGINT UNSIGNED NULL, support_id BIGINT UNSIGNED NULL,
   subject VARCHAR(180) NOT NULL, description TEXT NOT NULL,
   category ENUM('Login / Account','Profile','Product','Catalogue','Quotation','Enquiry','Chat','Seller Issue','Customer Issue','Technical Issue','Notification','Other') NOT NULL,
   priority ENUM('Low','Medium','High','Critical') NOT NULL DEFAULT 'Medium',
@@ -386,17 +486,18 @@ CREATE TABLE IF NOT EXISTS support_tickets (
   CONSTRAINT fk_ticket_creator FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE RESTRICT,
   CONSTRAINT fk_ticket_customer FOREIGN KEY (customer_id) REFERENCES users(id) ON DELETE RESTRICT,
   CONSTRAINT fk_ticket_seller FOREIGN KEY (seller_id) REFERENCES users(id) ON DELETE RESTRICT,
+  CONSTRAINT fk_ticket_manufacturer FOREIGN KEY (manufacturer_id) REFERENCES users(id) ON DELETE RESTRICT,
   CONSTRAINT fk_ticket_support FOREIGN KEY (support_id) REFERENCES users(id) ON DELETE SET NULL,
   CONSTRAINT fk_ticket_product FOREIGN KEY (related_product_id) REFERENCES products(id) ON DELETE SET NULL,
   CONSTRAINT fk_ticket_quotation FOREIGN KEY (related_quotation_id) REFERENCES quotation_requests(id) ON DELETE SET NULL,
-  INDEX idx_ticket_customer (customer_id,created_at), INDEX idx_ticket_seller (seller_id,created_at), INDEX idx_ticket_support (support_id,status),
+  INDEX idx_ticket_customer (customer_id,created_at), INDEX idx_ticket_seller (seller_id,created_at), INDEX idx_ticket_manufacturer (manufacturer_id,created_at), INDEX idx_ticket_support (support_id,status),
   INDEX idx_ticket_status_priority (status,priority), INDEX idx_ticket_created (created_at)
 );
 
 CREATE TABLE IF NOT EXISTS support_ticket_messages (
   id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, ticket_id BIGINT UNSIGNED NOT NULL,
-  sender_type ENUM('Customer','Seller','Support','Admin') NOT NULL, sender_id BIGINT UNSIGNED NOT NULL,
-  audience ENUM('All','Customer','Seller') NOT NULL DEFAULT 'All', message VARCHAR(2000) NOT NULL, attachment VARCHAR(1000) NULL,
+  sender_type ENUM('Customer','Seller','Manufacturer','Support','Admin') NOT NULL, sender_id BIGINT UNSIGNED NOT NULL,
+  audience ENUM('All','Customer','Seller','Manufacturer') NOT NULL DEFAULT 'All', message VARCHAR(2000) NOT NULL, attachment VARCHAR(1000) NULL,
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT fk_ticket_message_ticket FOREIGN KEY (ticket_id) REFERENCES support_tickets(id) ON DELETE CASCADE,
   CONSTRAINT fk_ticket_message_sender FOREIGN KEY (sender_id) REFERENCES users(id) ON DELETE RESTRICT, INDEX idx_ticket_messages (ticket_id,created_at)

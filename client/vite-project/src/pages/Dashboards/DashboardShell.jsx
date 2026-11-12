@@ -2,15 +2,15 @@ import { useState } from "react";
 import {
   FiActivity, FiBox, FiChevronDown, FiChevronLeft, FiChevronRight, FiGrid, FiHelpCircle,
   FiImage, FiLayers, FiLogOut, FiMenu, FiSearch,
-  FiShoppingBag, FiUsers, FiX,
+  FiShoppingBag, FiUsers, FiX, FiShield,
 } from "react-icons/fi";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
 const adminNavigation = [
-  ["Dashboard", FiGrid, "/admin/dashboard"], ["Company Management", FiShoppingBag, "/admin/companies"],
+  ["Dashboard", FiGrid, "/admin/dashboard"], ["Manufacturer Management", FiShoppingBag, "/admin/manufacturers"],
   ["Seller Management", FiUsers, "/admin/sellers"], ["Customer Management", FiUsers, "/admin/customers"],
-  ["Support Management", FiHelpCircle, "/admin/support"],
+  ["Support Management", FiHelpCircle, "/admin/support"], ["Support Tickets", FiHelpCircle, "/admin/support/tickets"], ["Seller License Review", FiShield, "/admin/seller-authorizations"],
   ["Product Management", FiBox, "/admin/products"], ["Categories", FiLayers, "/admin/categories"],
   ["Banner Management", FiImage, "/admin/banners"],  ["Analytics", FiActivity, "/admin/analytics"],
 ];

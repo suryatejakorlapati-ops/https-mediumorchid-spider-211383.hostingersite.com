@@ -1,12 +1,12 @@
-const router = require("express").Router();
+﻿const router = require("express").Router();
 const controller = require("../controllers/wishlist.controller");
 const asyncHandler = require("../utils/async-handler");
 const { authMiddleware, customerMiddleware } = require("../middleware/auth.middleware");
 
-router.use(authMiddleware, customerMiddleware);
-router.get("/", asyncHandler(controller.list));
-router.get("/ids", asyncHandler(controller.ids));
-router.post("/toggle", asyncHandler(controller.toggle));
-router.delete("/:productId", asyncHandler(controller.remove));
+const protect = (method, routePath, ...handlers) => router[method](routePath, authMiddleware, customerMiddleware, ...handlers);
+protect("get", "/", asyncHandler(controller.list));
+protect("get", "/ids", asyncHandler(controller.ids));
+protect("post", "/toggle", asyncHandler(controller.toggle));
+protect("delete", "/:productId", asyncHandler(controller.remove));
 
 module.exports = router;

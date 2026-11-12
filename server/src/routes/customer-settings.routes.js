@@ -1,3 +1,3 @@
-const router=require("express").Router(),controller=require("../controllers/customer-settings.controller"),asyncHandler=require("../utils/async-handler");
+﻿const router=require("express").Router(),controller=require("../controllers/customer-settings.controller"),asyncHandler=require("../utils/async-handler");
 const {authMiddleware,customerMiddleware}=require("../middleware/auth.middleware");
-router.use(authMiddleware,customerMiddleware);router.get("/",asyncHandler(controller.get));router.put("/",asyncHandler(controller.update));module.exports=router;
+const protect=(method,routePath,...handlers)=>router[method](routePath,authMiddleware,customerMiddleware,...handlers);protect("get","/",asyncHandler(controller.get));protect("put","/",asyncHandler(controller.update));module.exports=router;
